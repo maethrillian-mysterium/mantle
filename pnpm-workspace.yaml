@@ -1,0 +1,14 @@
+packages:
+  - apps/*
+  - packages/*
+
+# Supply chain: no dependency may run install scripts unless listed here.
+onlyBuiltDependencies: []
+strictDepBuilds: true
+
+# Native/postinstall packages pulled transitively by n8n-workflow (dev-only typings); never built here.
+# strictDepBuilds would otherwise fail a clean install with ERR_PNPM_IGNORED_BUILDS.
+ignoredBuiltDependencies:
+  - cpu-features
+  - isolated-vm
+  - ssh2

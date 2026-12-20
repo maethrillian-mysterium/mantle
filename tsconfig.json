@@ -1,0 +1,5 @@
+{
+  "extends": "./tsconfig.base.json",
+  "compilerOptions": { "noEmit": true },
+  "include": ["vitest.root.config.ts", "test-fixtures/*.test.ts"]
+}
