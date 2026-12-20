@@ -16,7 +16,8 @@
     {
       "description": "Group dev tooling so routine bumps arrive as one PR",
       "matchDepTypes": ["devDependencies"],
-      "groupName": "dev dependencies"
+      "groupName": "dev dependencies",
+      "minimumReleaseAge": "14 days"
     }
   ],
   "customManagers": [

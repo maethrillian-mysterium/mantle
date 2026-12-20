@@ -1,6 +1,7 @@
 # Version updates come from Renovate (renovate.json, the owner's self-hosted estate bot; decision 2026-12-20).
 # Dependabot keeps alerts and security updates only: open-pull-requests-limit 0 turns off version-update PRs for an
-# ecosystem without affecting security updates.
+# ecosystem without affecting security updates. The cooldown applies only to version updates; it is set anyway so
+# re-enabling version PRs can never skip the quarantine (Semgrep dependabot-missing-cooldown).
 # https://docs.github.com/en/code-security/how-tos/secure-your-supply-chain/secure-your-dependencies/configure-security-updates
 version: 2
 updates:
@@ -9,8 +10,12 @@ updates:
     schedule:
       interval: weekly
     open-pull-requests-limit: 0
+    cooldown:
+      default-days: 7
   - package-ecosystem: github-actions
     directory: /
     schedule:
       interval: weekly
     open-pull-requests-limit: 0
+    cooldown:
+      default-days: 7
