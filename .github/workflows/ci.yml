@@ -1,0 +1,166 @@
+name: ci
+
+# Adapted from ranklancer/catalog .github/workflows/ci.yml (the estate CI template). Every third-party tool runs as a
+# digest-pinned container image; the only actions used are GitHub-owned and SHA-pinned. `ci-gate` is the single
+# required check (tools/repo-hardening/mantle.settings.json); scripts/ci-gate.sh decides it.
+
+on:
+  push:
+    branches: [main]
+  # Only PRs into main run ci. `edited` re-runs on a title, body or base change, so a retarget is re-evaluated and an
+  # edited description is scanned again by commit-emails.
+  pull_request:
+    branches: [main]
+    types: [opened, synchronize, reopened, ready_for_review, edited]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  # Docs-only PRs (docs/, specs/, .specify/, root *.md) skip `deps`; supply and commit-emails never skip.
+  changes:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      docs_only: ${{ steps.docs.outputs.docs_only }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Docs-only?
+        id: docs
+        env:
+          BASE_REF: ${{ github.event.pull_request.base.ref }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          # The CURRENT tip of the base branch, never the base SHA of an older payload. Fail closed (not docs-only).
+          if ! base=$(git rev-parse --verify --quiet "refs/remotes/origin/${BASE_REF}^{commit}"); then
+            echo "::warning::cannot resolve the base branch; assuming not docs-only"
+            base=""
+          fi
+          bash scripts/ci-docs-only.sh "$base" "$HEAD_SHA"
+
+  # Secrets over the full PR range, workflow linting, and SAST. Always runs, on a PR and on a push to main.
+  supply:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Scan commits (gitleaks)
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          PUSH_SHA: ${{ github.sha }}
+        run: |
+          gitleaks() {
+            docker run --rm --network none --user "$(id -u):$(id -g)" -v "$PWD:/repo:ro" -w /repo \
+              ghcr.io/gitleaks/gitleaks:v8.30.1@sha256:c00b6bd0aeb3071cbcb79009cb16a60dd9e0a7c60e2be9ab65d25e6bc8abbb7f "$@"
+          }
+          if [ "$EVENT_NAME" = "pull_request" ]; then
+            gitleaks git --redact --verbose --log-opts="${BASE_SHA}..${HEAD_SHA}" .
+          else
+            gitleaks git --redact --verbose --log-opts="--full-history ${PUSH_SHA}" .
+          fi
+      # Online audits use the read-only job token, passed by name and never echoed. zizmor.yml holds reviewed exceptions.
+      - name: Lint workflows (zizmor)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          docker run --rm --user "$(id -u):$(id -g)" -e HOME=/tmp -e GH_TOKEN -v "$PWD:/repo:ro" -w /repo \
+            ghcr.io/zizmorcore/zizmor:1.33.1@sha256:ecd3ffe6158de1322e05a044ed43749bee12b1dccb7e1a7859bc6ac4b2a1c516 \
+            --config zizmor.yml .github/workflows
+      - name: Lint workflows (actionlint)
+        run: |
+          docker run --rm --network none --user "$(id -u):$(id -g)" -v "$PWD:/repo:ro" -w /repo \
+            rhysd/actionlint:1.7.12@sha256:b1934ee5f1c509618f2508e6eb47ee0d3520686341fec936f3b79331f9315667 -color
+      # SAST. CodeQL is not licensed for private personal repos; Semgrep CE (registry rule packs, metrics off) stands
+      # in until the repo is public, when CodeQL default setup is added alongside it.
+      - name: SAST (semgrep)
+        run: |
+          docker run --rm --user "$(id -u):$(id -g)" -e HOME=/tmp -v "$PWD:/src:ro" -w /src \
+            semgrep/semgrep:1.190.0@sha256:7addb2e70ff1a67e571b3b5ace219c6148b3cb0ba533008a6e1cf5d6ef164402 \
+            semgrep scan --config p/default --config p/typescript --config p/nodejs --config p/github-actions \
+            --metrics=off --disable-version-check --error --oss-only
+
+  # Dependency vulnerabilities and licenses (OSV-Scanner over every tracked lockfile; scripts/ci-deps.sh).
+  deps:
+    needs: changes
+    if: ${{ github.event_name == 'pull_request' && needs.changes.outputs.docs_only != 'true' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: OSV-Scanner (vulnerabilities and license allowlist)
+        env:
+          OSV_IMAGE: ghcr.io/google/osv-scanner:v2.8.0@sha256:ac5adadd5ad1bedcb2b09b68f7955084237754dbcc2cb77220fdb05d3d71cb7e
+        run: bash scripts/ci-deps.sh
+
+  # On a PR: every commit in the range plus the PR title and body. On a push to main: the pushed range, the backstop
+  # that sees the final squash commit.
+  commit-emails:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Pushed commits are noreply (backstop after the merge)
+        if: github.event_name == 'push'
+        env:
+          BEFORE_SHA: ${{ github.event.before }}
+          AFTER_SHA: ${{ github.event.after }}
+        run: bash scripts/ci-push-emails.sh "$BEFORE_SHA" "$AFTER_SHA"
+      - name: Commit emails are noreply
+        if: github.event_name == 'pull_request'
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: bash scripts/check-commit-emails.sh --require-commits "${BASE_SHA}..${HEAD_SHA}"
+      - name: PR title and description carry no address
+        if: github.event_name == 'pull_request'
+        env:
+          PR_TITLE: ${{ github.event.pull_request.title }}
+          PR_BODY: ${{ github.event.pull_request.body }}
+        run: bash scripts/check-commit-emails.sh --text-env=PR_TITLE --text-env=PR_BODY
+
+  # The single required check. Runs even when a needed job failed or was skipped; scripts/ci-gate.sh decides.
+  ci-gate:
+    if: ${{ !cancelled() }}
+    needs: [changes, supply, deps, commit-emails]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # A re-run of an OLD run replays its payload; fail when this run's base SHA is no longer the live base tip.
+      - name: Base is still current
+        if: github.event_name == 'pull_request'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          BASE_REF: ${{ github.event.pull_request.base.ref }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: bash scripts/ci-base-fresh.sh
+      - name: Gate
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          R_CHANGES: ${{ needs.changes.result }}
+          DOCS_ONLY: ${{ needs.changes.outputs.docs_only }}
+          R_SUPPLY: ${{ needs.supply.result }}
+          R_DEPS: ${{ needs.deps.result }}
+          R_COMMIT_EMAILS: ${{ needs.commit-emails.result }}
+        run: bash scripts/ci-gate.sh

@@ -1,0 +1,24 @@
+# Local hooks: `pre-commit install --hook-type pre-commit --hook-type pre-push`. CI runs the same checks, so these are
+# a convenience, not the control. Hook revs are frozen to commit SHAs and bumped by Renovate.
+default_stages: [pre-commit]
+repos:
+  - repo: https://github.com/gitleaks/gitleaks
+    rev: 83d9cd684c87d95d656c1458ef04895a7f1cbd8e  # frozen: v8.30.1
+    hooks:
+      - id: gitleaks
+  - repo: local
+    hooks:
+      - id: commit-email-privacy
+        name: commit emails are GitHub noreply
+        entry: bash scripts/check-commit-emails.sh
+        language: system
+        pass_filenames: false
+        always_run: true
+        stages: [pre-push]
+      - id: commit-email-privacy-commit
+        name: commit identity is GitHub noreply
+        entry: bash scripts/check-commit-emails.sh --ident
+        language: system
+        pass_filenames: false
+        always_run: true
+        stages: [pre-commit]
