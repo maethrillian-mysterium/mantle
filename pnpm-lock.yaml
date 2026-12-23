@@ -86,7 +86,11 @@ importers:
         specifier: 2.9.1
         version: 2.9.1
 
-  packages/n8n-nodes-mantle: {}
+  packages/n8n-nodes-mantle:
+    devDependencies:
+      typescript:
+        specifier: 6.0.3
+        version: 6.0.3
 
 packages:
 
