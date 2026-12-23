@@ -1,0 +1,3 @@
+# zizmor configuration (https://docs.zizmor.sh/configuration/). CI runs `zizmor .github/workflows` in the default
+# persona and fails on any finding, so every entry added here must be a reviewed exception with its reason.
+rules: {}

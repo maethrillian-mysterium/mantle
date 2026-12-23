@@ -1,0 +1,3 @@
+# Owner of every path. Keep the single * rule: it covers .github/, tools/repo-hardening/, the settings file and this
+# file itself, and a path list can go stale (see the github-repo-hardening kit README).
+* @ranklancer
