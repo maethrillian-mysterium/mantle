@@ -1,0 +1,493 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://mantle.invalid/contract/v1",
+  "$defs": {
+    "Error": {
+      "type": "object",
+      "required": [
+        "error"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "error": {
+          "type": "object",
+          "required": [
+            "code",
+            "message"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "code": {
+              "type": "string"
+            },
+            "message": {
+              "type": "string"
+            }
+          }
+        }
+      }
+    },
+    "Severity": {
+      "type": "string",
+      "enum": [
+        "critical",
+        "high",
+        "medium",
+        "low"
+      ]
+    },
+    "ExpiryAction": {
+      "description": "Action applied when a request expires. approve is deliberately not offered (constitution I.2).",
+      "type": "string",
+      "enum": [
+        "reject",
+        "expire_no_decision"
+      ]
+    },
+    "Source": {
+      "type": "object",
+      "required": [
+        "platform"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "platform": {
+          "type": "string",
+          "minLength": 1
+        },
+        "workflow_id": {
+          "type": "string"
+        },
+        "workflow_name": {
+          "type": "string"
+        },
+        "execution_id": {
+          "type": "string"
+        }
+      }
+    },
+    "Context": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "sensitive": {
+          "type": "boolean"
+        },
+        "fields": {
+          "type": "object",
+          "maxProperties": 50,
+          "additionalProperties": {
+            "oneOf": [
+              {
+                "type": "string",
+                "maxLength": 4096
+              },
+              {
+                "type": "number"
+              },
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        }
+      }
+    },
+    "AgentVerdict": {
+      "type": "object",
+      "required": [
+        "label"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "label": {
+          "type": "string",
+          "minLength": 1
+        },
+        "confidence": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        },
+        "rationale": {
+          "type": "string"
+        },
+        "trace_id": {
+          "type": "string"
+        }
+      }
+    },
+    "Callback": {
+      "type": "object",
+      "required": [
+        "url",
+        "auth"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "url": {
+          "type": "string",
+          "format": "uri",
+          "maxLength": 2048,
+          "pattern": "^https?://[^/?#@\\s]+([/?#]\\S*)?$"
+        },
+        "auth": {
+          "type": "object",
+          "required": [
+            "mode"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "mode": {
+              "type": "string",
+              "enum": [
+                "header",
+                "jwt",
+                "none"
+              ]
+            },
+            "secret_ref": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          "if": {
+            "properties": {
+              "mode": {
+                "enum": [
+                  "header",
+                  "jwt"
+                ]
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "secret_ref"
+            ]
+          }
+        }
+      }
+    },
+    "CreateRequest": {
+      "type": "object",
+      "required": [
+        "spec_version",
+        "type",
+        "source",
+        "title",
+        "callback"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "spec_version": {
+          "type": "string",
+          "const": "1"
+        },
+        "type": {
+          "type": "string",
+          "const": "approval.binary"
+        },
+        "source": {
+          "$ref": "#/$defs/Source"
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 300
+        },
+        "summary": {
+          "type": "string",
+          "maxLength": 4000
+        },
+        "severity": {
+          "$ref": "#/$defs/Severity"
+        },
+        "policy": {
+          "type": "string",
+          "minLength": 1
+        },
+        "context": {
+          "$ref": "#/$defs/Context"
+        },
+        "agent_verdict": {
+          "$ref": "#/$defs/AgentVerdict"
+        },
+        "callback": {
+          "$ref": "#/$defs/Callback"
+        },
+        "expires_at": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "format": "date-time"
+        }
+      }
+    },
+    "CreateResponse": {
+      "type": "object",
+      "required": [
+        "request_id",
+        "status",
+        "expires_at"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "request_id": {
+          "type": "string",
+          "pattern": "^req_"
+        },
+        "status": {
+          "type": "string",
+          "enum": [
+            "pending"
+          ]
+        },
+        "expires_at": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "format": "date-time"
+        }
+      }
+    },
+    "Outcome": {
+      "type": "string",
+      "enum": [
+        "approved",
+        "rejected",
+        "timed_out",
+        "cancelled"
+      ]
+    },
+    "RequestStatus": {
+      "type": "object",
+      "required": [
+        "request_id",
+        "status"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "request_id": {
+          "type": "string"
+        },
+        "status": {
+          "type": "string",
+          "enum": [
+            "pending",
+            "approved",
+            "rejected",
+            "timed_out",
+            "cancelled",
+            "receiver_gone"
+          ]
+        },
+        "outcome": {
+          "$ref": "#/$defs/Outcome"
+        },
+        "expiry_action": {
+          "$ref": "#/$defs/ExpiryAction"
+        },
+        "decided_at": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "format": "date-time"
+        },
+        "expires_at": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "format": "date-time"
+        }
+      },
+      "description": "pending carries no outcome; every other status (including receiver_gone, which records the outcome it tried to deliver) requires one.\n",
+      "allOf": [
+        {
+          "if": {
+            "required": [
+              "status"
+            ],
+            "properties": {
+              "status": {
+                "const": "pending"
+              }
+            }
+          },
+          "then": {
+            "not": {
+              "required": [
+                "outcome"
+              ]
+            }
+          },
+          "else": {
+            "required": [
+              "outcome"
+            ]
+          }
+        },
+        {
+          "if": {
+            "required": [
+              "outcome"
+            ],
+            "properties": {
+              "outcome": {
+                "const": "timed_out"
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "expiry_action"
+            ]
+          },
+          "else": {
+            "not": {
+              "required": [
+                "expiry_action"
+              ]
+            }
+          }
+        }
+      ]
+    },
+    "CallbackPayload": {
+      "type": "object",
+      "required": [
+        "request_id",
+        "outcome",
+        "decided_at",
+        "spec_version"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "request_id": {
+          "type": "string",
+          "pattern": "^req_"
+        },
+        "outcome": {
+          "$ref": "#/$defs/Outcome"
+        },
+        "decided_by": {
+          "type": "object",
+          "required": [
+            "sub",
+            "name"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "sub": {
+              "type": "string",
+              "minLength": 1
+            },
+            "name": {
+              "type": "string"
+            }
+          }
+        },
+        "decided_at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "rationale": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "expiry_action": {
+          "$ref": "#/$defs/ExpiryAction"
+        },
+        "spec_version": {
+          "type": "string",
+          "const": "1"
+        }
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "outcome": {
+                "enum": [
+                  "approved",
+                  "rejected"
+                ]
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "decided_by"
+            ]
+          },
+          "else": {
+            "not": {
+              "required": [
+                "decided_by"
+              ]
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "outcome": {
+                "const": "timed_out"
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "expiry_action"
+            ]
+          },
+          "else": {
+            "not": {
+              "required": [
+                "expiry_action"
+              ]
+            }
+          }
+        }
+      ]
+    },
+    "Policy": {
+      "type": "object",
+      "required": [
+        "name",
+        "expiry_action"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "name": {
+          "type": "string",
+          "minLength": 1
+        },
+        "reminder_after_seconds": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "escalate_after_seconds": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "expiry_after_seconds": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "expiry_action": {
+          "$ref": "#/$defs/ExpiryAction"
+        }
+      }
+    }
+  }
+}
