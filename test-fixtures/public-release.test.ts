@@ -124,6 +124,13 @@ describe('public release check', () => {
   const analysis = { commit_sha: 'abc', error: '' };
   const admin = { actor_id: 5, actor_type: 'RepositoryRole', bypass_mode: 'always' };
   const v = { ref_name: { include: ['refs/tags/v*'], exclude: [] } };
+  const pullRequest = {
+    required_approving_review_count: 1,
+    require_code_owner_review: true,
+    dismiss_stale_reviews_on_push: true,
+    required_review_thread_resolution: true,
+    allowed_merge_methods: ['squash'],
+  };
   const statusChecks = { strict_required_status_checks_policy: true, required_status_checks: [{ context: 'ci-gate', integration_id: 15368 }] };
   const good: Record<string, unknown> = {
     ...Object.fromEntries(files.map(file)),
@@ -135,7 +142,7 @@ describe('public release check', () => {
       { type: 'deletion' },
       { type: 'non_fast_forward' },
       { type: 'required_linear_history' },
-      { type: 'pull_request', parameters: { required_approving_review_count: 1, require_code_owner_review: true } },
+      { type: 'pull_request', parameters: pullRequest },
       { type: 'required_status_checks', parameters: statusChecks },
     ],
     [`${R}/rulesets`]: [1, 2, 3].map((id) => ({ id, enforcement: 'active' })),
@@ -143,7 +150,7 @@ describe('public release check', () => {
     [`${R}/rulesets/2`]: { target: 'tag', conditions: v, bypass_actors: [], rules: [{ type: 'update' }, { type: 'deletion' }, { type: 'non_fast_forward' }] },
     [`${R}/rulesets/3`]: { target: 'tag', conditions: v, bypass_actors: [admin], rules: [{ type: 'creation' }] },
     [`${R}/immutable-releases`]: { enabled: true },
-    [`${R}/actions/permissions`]: { allowed_actions: 'selected', sha_pinning_required: true },
+    [`${R}/actions/permissions`]: { enabled: true, allowed_actions: 'selected', sha_pinning_required: true },
     [`${R}/actions/permissions/selected-actions`]: { github_owned_allowed: true, verified_allowed: false, patterns_allowed: ['ossf/scorecard-action@*'] },
     [`${R}/actions/permissions/workflow`]: { default_workflow_permissions: 'read', can_approve_pull_request_reviews: false },
     [`${R}/actions/permissions/fork-pr-contributor-approval`]: { approval_policy: 'all_external_contributors' },
@@ -155,6 +162,8 @@ describe('public release check', () => {
     [`${R}/actions/workflows/scorecard.yml/runs`]: { workflow_runs: [{ conclusion: 'success', head_sha: 'abc' }] },
   };
 
+  const withPullRequest = (change: object) =>
+    (good[main] as { type: string }[]).map((r) => (r.type === 'pull_request' ? { ...r, parameters: { ...pullRequest, ...change } } : r));
   const withChecks = (change: object) => [...(good[main] as object[]).slice(0, 4), { type: 'required_status_checks', parameters: { ...statusChecks, ...change } }];
 
   let dir = '';
@@ -193,15 +202,20 @@ if [ "\${3:-}" = --jq ]; then jq -r "$4" <<< "$body"; else printf '%s' "$body"; 
     ['main: PR, code owner', main, (good[main] as object[]).slice(0, 4)],
     ['main: PR, code owner', main, withChecks({ strict_required_status_checks_policy: false })],
     ['main: PR, code owner', main, withChecks({ required_status_checks: [{ context: 'ci-gate', integration_id: 1 }] })],
+    ['main: PR, code owner', main, withPullRequest({ dismiss_stale_reviews_on_push: false })],
+    ['main: PR, code owner', main, withPullRequest({ required_review_thread_resolution: false })],
+    ['main: PR, code owner', main, withPullRequest({ allowed_merge_methods: ['squash', 'merge'] })],
     ['main: nobody can bypass', `${R}/rulesets/1`, { ...(good[`${R}/rulesets/1`] as object), bypass_actors: [admin] }],
     ['v* tags', `${R}/rulesets/2`, { ...(good[`${R}/rulesets/2`] as object), bypass_actors: [admin] }],
     ['v* tags', `${R}/rulesets/2`, { ...(good[`${R}/rulesets/2`] as object), rules: [{ type: 'update' }, { type: 'deletion' }] }],
     ['v* tags', `${R}/rulesets/3`, { ...(good[`${R}/rulesets/3`] as object), bypass_actors: [] }],
+    ['v* tags', `${R}/rulesets/3`, { ...(good[`${R}/rulesets/3`] as object), rules: [{ type: 'required_signatures' }] }],
     ['v* tags', `${R}/rulesets/3`, { ...(good[`${R}/rulesets/3`] as object), bypass_actors: [{ ...admin, actor_id: 4 }] }],
     ['v* tags', `${R}/rulesets/2`, { ...(good[`${R}/rulesets/2`] as object), conditions: { ref_name: { include: ['refs/tags/x*'], exclude: [] } } }],
     ['releases are immutable', `${R}/immutable-releases`, { enabled: false }],
-    ['Actions: allowlist', `${R}/actions/permissions`, { allowed_actions: 'all', sha_pinning_required: true }],
-    ['Actions: allowlist', `${R}/actions/permissions`, { allowed_actions: 'selected', sha_pinning_required: false }],
+    ['Actions: allowlist', `${R}/actions/permissions`, { enabled: true, allowed_actions: 'all', sha_pinning_required: true }],
+    ['Actions: allowlist', `${R}/actions/permissions`, { enabled: false, allowed_actions: 'selected', sha_pinning_required: true }],
+    ['Actions: allowlist', `${R}/actions/permissions`, { enabled: true, allowed_actions: 'selected', sha_pinning_required: false }],
     ['Actions: read-only token', `${R}/actions/permissions/workflow`, { default_workflow_permissions: 'write', can_approve_pull_request_reviews: false }],
     ['Actions: outside contributors', `${R}/actions/permissions/fork-pr-contributor-approval`, { approval_policy: 'first_time_contributors' }],
     ['Actions: only GitHub', `${R}/actions/permissions/selected-actions`, { github_owned_allowed: true, verified_allowed: false, patterns_allowed: ['*'] }],
@@ -218,6 +232,14 @@ if [ "\${3:-}" = --jq ]; then jq -r "$4" <<< "$body"; else printf '%s' "$body"; 
     const { stdout, status } = check({ [path]: body });
     expect(stdout.split('\n').some((line) => line.startsWith(`${'FAIL'.padEnd(9)}${name}`))).toBe(true);
     expect(status).toBe(1);
+  });
+
+  it('RED-PROOF: an admin bypass on another tag ruleset does not count for tag creation', () => {
+    const { stdout } = check({
+      [`${R}/rulesets/2`]: { target: 'tag', conditions: v, bypass_actors: [], rules: ['creation', 'update', 'deletion', 'non_fast_forward'].map((type) => ({ type })) },
+      [`${R}/rulesets/3`]: { target: 'tag', conditions: v, bypass_actors: [admin], rules: [{ type: 'required_signatures' }] },
+    });
+    expect(stdout).toMatch(/^FAIL +v\* tags.*not restricted: creation$/m);
   });
 
   it('RED-PROOF: a hidden bypass list is UNKNOWN', () => {

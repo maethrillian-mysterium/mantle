@@ -48,6 +48,9 @@ api "main: PR, code owner and ci-gate required" "$R/rules/branches/main" '
   | [.[] | select(.type == "required_status_checks") | .parameters] as $checks
   | if ($missing | length) > 0 then "missing: \($missing | join(", "))"
     elif ([$pr[] | select(.required_approving_review_count >= 1 and .require_code_owner_review)] | length) == 0 then "no code-owner approval"
+    elif any($pr[]; .dismiss_stale_reviews_on_push) | not then "stale approvals are kept"
+    elif any($pr[]; .required_review_thread_resolution) | not then "open conversations can merge"
+    elif any($pr[]; .allowed_merge_methods == ["squash"]) | not then "not squash only"
     elif any($checks[]; .required_status_checks[] | .context == "ci-gate" and .integration_id == 15368) | not then "ci-gate from GitHub Actions not required"
     elif any($checks[]; .strict_required_status_checks_policy) | not then "stale branches can merge"
     else "ok" end'
@@ -75,13 +78,13 @@ rules "main: nobody can bypass the rules" '
 # that holds a rule is enough: rulesets add up, and a bypass in one does not lift the same rule in another.
 rules "v* tags: admin-only, never moved or deleted" '
   [.[] | select(.target == "tag" and (.conditions.ref_name | (.include | any(. == "refs/tags/v*" or . == "~ALL")) and .exclude == []))] as $t
-  | def held($type; ok): any($t[]; any(.rules[]; .type == $type) and all(.bypass_actors[]; ok));
+  | def held($type; ok): any($t[]; any(.rules[]; .type == $type) and (.bypass_actors | ok));
     def admin: (.actor_type == "RepositoryRole" and .actor_id == 5) or .actor_type == "OrganizationAdmin";
-  [if held("creation"; admin) and any($t[].bypass_actors[]; admin) then empty else "creation" end, if held("update"; false) then empty else "update" end, if held("non_fast_forward"; false) then empty else "force push" end, if held("deletion"; false) then empty else "deletion" end]
+  [if held("creation"; length > 0 and all(.[]; admin)) then empty else "creation" end, if held("update"; . == []) then empty else "update" end, if held("non_fast_forward"; . == []) then empty else "force push" end, if held("deletion"; . == []) then empty else "deletion" end]
   | if length == 0 then "ok" else "not restricted: \(join(", "))" end'
 
 api "releases are immutable" "$R/immutable-releases" 'if .enabled then "ok" else "off" end'
-api "Actions: allowlist and SHA pinning" "$R/actions/permissions" 'if .allowed_actions != "selected" then "allowed_actions: \(.allowed_actions)" elif .sha_pinning_required then "ok" else "SHA pinning off" end'
+api "Actions: allowlist and SHA pinning" "$R/actions/permissions" 'if .enabled != true then "Actions disabled" elif .allowed_actions != "selected" then "allowed_actions: \(.allowed_actions)" elif .sha_pinning_required then "ok" else "SHA pinning off" end'
 api "Actions: only GitHub and Scorecard actions" "$R/actions/permissions/selected-actions" '(.patterns_allowed - ["ossf/scorecard-action@*"]) as $extra | if .verified_allowed != false then "verified_allowed: \(.verified_allowed)" elif .github_owned_allowed != true then "GitHub actions not allowed" elif ($extra | length) > 0 then "also allowed: \($extra | join(", "))" else "ok" end'
 api "Actions: read-only token, no PR approval" "$R/actions/permissions/workflow" 'if .default_workflow_permissions == "read" and .can_approve_pull_request_reviews == false then "ok" else "too broad" end'
 api "Actions: outside contributors need approval" "$R/actions/permissions/fork-pr-contributor-approval" 'if .approval_policy == "all_external_contributors" then "ok" else .approval_policy // empty end'
