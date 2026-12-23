@@ -1,5 +1,4 @@
 import type { IExecuteFunctions, INodeExecutionData, INodeType, INodeTypeDescription } from 'n8n-workflow';
-import { NodeConnectionTypes } from 'n8n-workflow';
 
 export class MantleApproval implements INodeType {
   description: INodeTypeDescription = {
@@ -9,8 +8,9 @@ export class MantleApproval implements INodeType {
     version: 1,
     description: 'Send an approval request to Mantle and wait for a human decision',
     defaults: { name: 'Mantle Send and Wait for Approval' },
-    inputs: [NodeConnectionTypes.Main],
-    outputs: [NodeConnectionTypes.Main],
+    // 'main' is the value of NodeConnectionTypes.Main; a literal keeps the build free of runtime n8n imports.
+    inputs: ['main'],
+    outputs: ['main'],
     properties: [],
   };
 

@@ -6,9 +6,12 @@ packages:
 onlyBuiltDependencies: []
 strictDepBuilds: true
 
-# Native/postinstall packages pulled transitively by n8n-workflow (dev-only typings); never built here.
-# strictDepBuilds would otherwise fail a clean install with ERR_PNPM_IGNORED_BUILDS.
-ignoredBuiltDependencies:
-  - cpu-features
-  - isolated-vm
-  - ssh2
+# Supply chain (pnpm settings; Semgrep p/nodejs rules): wait 7 days before installing a newly published version,
+# refuse transitive deps from git/tarball URLs, and refuse a version whose publish provenance is weaker than before.
+minimumReleaseAge: 10080
+blockExoticSubdeps: true
+trustPolicy: no-downgrade
+
+# Peer dependencies are not auto-installed: n8n-nodes-mantle declares n8n-workflow as a peer that n8n itself supplies
+# at runtime, and n8n-workflow (Sustainable Use License) must stay out of this AGPL tree.
+autoInstallPeers: false

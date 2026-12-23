@@ -1,5 +1,12 @@
 {
   "extends": "../../tsconfig.base.json",
-  "compilerOptions": { "noEmit": true },
-  "include": ["nodes", "test", "vitest.config.ts"]
+  "compilerOptions": {
+    "noEmit": true
+  },
+  "include": [
+    "nodes",
+    "test",
+    "vitest.config.ts",
+    "types"
+  ]
 }
