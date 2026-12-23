@@ -1,16 +1,33 @@
 import Fastify, { type FastifyInstance, type FastifyServerOptions } from 'fastify';
 import type { Config } from './config.js';
+import { type AuditQueryFn, registerAdminAuditRoute } from './http/admin-audit.js';
 import { installRouteAuthGuard } from './http/route-auth.js';
+import type { CheckpointHealth } from './workers/checkpoint-writer.js';
 
 export interface BuildAppOptions {
   /** Test hook: capture log output. */
   logStream?: { write(msg: string): void };
+  /** Audit search backing GET /v1/admin/audit; the route answers 503 without it. */
+  auditQuery?: AuditQueryFn;
+  /** Liveness of background controls (the audit checkpoint writer); /healthz answers 503 when degraded. */
+  health?: () => CheckpointHealth;
+}
+
+const LOGGED_HEADERS = ['user-agent', 'content-type', 'content-length', 'x-request-id'] as const;
+function pickHeaders(h: Record<string, string | string[] | undefined>): Record<string, string | string[]> {
+  const out: Record<string, string | string[]> = {};
+  for (const k of LOGGED_HEADERS) {
+    const v = h[k];
+    if (v !== undefined) out[k] = v;
+  }
+  return out;
 }
 
 export function buildApp(_config: Config, opts: BuildAppOptions = {}): FastifyInstance {
   const options: FastifyServerOptions = {
     logger: {
-      level: opts.logStream ? 'info' : 'warn',
+      // info: the audit_checkpoint anchor line (docs/audit-chain.md) is logged at info and must reach the sink.
+      level: 'info',
       redact: [
         'req.headers.authorization',
         'req.headers.cookie',
@@ -24,7 +41,8 @@ export function buildApp(_config: Config, opts: BuildAppOptions = {}): FastifyIn
           return {
             method: req.method,
             url: (req.url ?? '').split('?')[0] ?? '',
-            headers: req.headers,
+            // Allowlist, not the whole header map: a token header added later must not reach the log.
+            headers: pickHeaders(req.headers),
             remoteAddress: req.ip,
           };
         },
@@ -54,7 +72,15 @@ export function buildApp(_config: Config, opts: BuildAppOptions = {}): FastifyIn
   app.setNotFoundHandler = locked('setNotFoundHandler') as typeof app.setNotFoundHandler;
   app.setErrorHandler = locked('setErrorHandler') as typeof app.setErrorHandler;
 
-  app.get('/healthz', { config: { auth: 'none' } }, async () => ({ status: 'ok' }));
+  // Liveness: 200 while the process is up and serving. Point the orchestrator's liveness probe here, never at
+  // /healthz, so a tamper-suspected (degraded) server is alerted on and kept running instead of restarted.
+  app.get('/livez', { config: { auth: 'none' } }, async () => ({ status: 'ok' }));
+  // Readiness/alerting. Fixed bodies only: { status: 'ok' } or { status: 'degraded', reason: <code> }. Never paths or error text.
+  app.get('/healthz', { config: { auth: 'none' } }, async (_req, reply) => {
+    const h = opts.health?.() ?? { status: 'ok' };
+    return h.status === 'ok' ? { status: 'ok' } : reply.code(503).send({ status: 'degraded', reason: h.reason });
+  });
+  registerAdminAuditRoute(app, opts.auditQuery);
 
   return app;
 }

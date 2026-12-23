@@ -11,11 +11,11 @@ Each task names the acceptance criteria it satisfies. `[P]` = can run in paralle
 - [ ] T1.6 LICENSE (AGPL-3.0), `ee/LICENSE`, lint rule: community code may not import from `ee/` (constitution VIII.1), red-proved. (S)
 
 ## Slice 2: Store and audit
-- [ ] T2.1 Migrations and roles (owner, app); request, audit, outbox, verdict tables. (O)
-- [ ] T2.2 Audit append with advisory lock, hash chain, Ed25519, key_id (AC6.1). (O)
-- [ ] T2.3 INSERT-only proof test (AC6.2); verifier detects modify, reorder, truncate (AC6.1a). (O)
-- [ ] T2.4 Signing key loaded by secret reference from outside the database volume (AC6.3). (O)
-- [ ] T2.5 Audit query by person, source system, outcome and date range, CLI and admin API (AC6.4). (S)
+- [x] T2.1 Migrations and roles (owner, app); request, audit, outbox, verdict tables. (O)
+- [x] T2.2 Audit append with advisory lock, hash chain, Ed25519, key_id (AC6.1). (O)
+- [x] T2.3 INSERT-only proof test (AC6.2); verifier detects modify, reorder, truncate (AC6.1a). (O)
+- [x] T2.4 Signing key loaded by secret reference from outside the database volume (AC6.3). (O)
+- [x] T2.5 Audit query by person, source system, outcome and date range, CLI and admin API (AC6.4). (S)
 
 ## Slice 3: Ingest
 - [ ] T3.1 Integration keys: hashed, shown once, never listed (AC1.6). (S)

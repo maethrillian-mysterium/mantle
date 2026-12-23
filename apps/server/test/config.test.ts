@@ -32,4 +32,14 @@ describe('loadConfig', () => {
     const c = loadConfig(good);
     expect(JSON.stringify(describeConfig(c))).not.toContain('/run/secrets/audit_key');
   });
+  it('requires a checkpoint dir when a store is configured, and never shows the DB reference', () => {
+    expect(() => loadConfig({ ...good, MANTLE_DATABASE_URL_REF: 'file:/run/secrets/db', MANTLE_DB_DATA_DIR: '/var/lib/postgresql' })).toThrow(/MANTLE_AUDIT_CHECKPOINT_DIR/);
+    const c = loadConfig({ ...good, MANTLE_DATABASE_URL_REF: 'file:/run/secrets/db', MANTLE_AUDIT_CHECKPOINT_DIR: '/var/lib/mantle/cp', MANTLE_DB_DATA_DIR: '/var/lib/postgresql' });
+    expect(c).toMatchObject({ databaseUrlRef: 'file:/run/secrets/db', checkpointDir: '/var/lib/mantle/cp', dbDataDir: '/var/lib/postgresql' });
+    expect(JSON.stringify(describeConfig(c))).not.toContain('/run/secrets/db');
+  });
+  it('RED-PROOF M3: refuses a store without MANTLE_DB_DATA_DIR', () => {
+    expect(() => loadConfig({ ...good, MANTLE_DATABASE_URL_REF: 'file:/run/secrets/db', MANTLE_AUDIT_CHECKPOINT_DIR: '/var/lib/mantle/cp' })).toThrow(/MANTLE_DB_DATA_DIR/);
+    expect(() => loadConfig({ ...good, MANTLE_DATABASE_URL_REF: 'file:/run/secrets/db', MANTLE_AUDIT_CHECKPOINT_DIR: '/var/lib/mantle/cp', MANTLE_DB_DATA_DIR: '  ' })).toThrow(ConfigError);
+  });
 });

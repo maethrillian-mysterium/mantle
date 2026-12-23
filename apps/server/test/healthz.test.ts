@@ -10,6 +10,26 @@ describe('GET /healthz', () => {
     expect(res.json()).toEqual({ status: 'ok' });
     await app.close();
   });
+  it('RED-PROOF M2: answers 503 degraded when the audit checkpoint writer is unhealthy, without paths', async () => {
+    let h: { status: 'ok' } | { status: 'degraded'; reason: 'audit_checkpoint_stale' } = { status: 'ok' };
+    const app = buildApp(loadConfig({ MANTLE_AUDIT_KEY_REF: 'ref' }), { health: () => h });
+    expect((await app.inject({ method: 'GET', url: '/healthz' })).statusCode).toBe(200);
+    h = { status: 'degraded', reason: 'audit_checkpoint_stale' };
+    const res = await app.inject({ method: 'GET', url: '/healthz' });
+    expect(res.statusCode).toBe(503);
+    expect(res.json()).toEqual({ status: 'degraded', reason: 'audit_checkpoint_stale' });
+    await app.close();
+  });
+  it('RED-PROOF N4: reports audit_tamper_suspected, while /livez stays 200 (readiness vs liveness)', async () => {
+    const app = buildApp(loadConfig({ MANTLE_AUDIT_KEY_REF: 'ref' }), { health: () => ({ status: 'degraded', reason: 'audit_tamper_suspected' }) });
+    const res = await app.inject({ method: 'GET', url: '/healthz' });
+    expect(res.statusCode).toBe(503);
+    expect(res.json()).toEqual({ status: 'degraded', reason: 'audit_tamper_suspected' });
+    const live = await app.inject({ method: 'GET', url: '/livez' });
+    expect(live.statusCode).toBe(200);
+    expect(live.json()).toEqual({ status: 'ok' });
+    await app.close();
+  });
   it('does not log the authorization header', async () => {
     const lines: string[] = [];
     const app = buildApp(loadConfig({ MANTLE_AUDIT_KEY_REF: 'ref' }), {

@@ -9,10 +9,16 @@
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "build": "tsc -p tsconfig.build.json",
-    "start": "node dist/main.js"
+    "start": "node dist/main.js",
+    "audit:query": "node dist/cli/audit-query.js",
+    "audit:verify": "node dist/cli/audit-verify.js"
   },
   "dependencies": {
     "@mantle/contract": "workspace:*",
-    "fastify": "5.12.10"
+    "fastify": "5.12.10",
+    "pg": "8.23.1"
+  },
+  "devDependencies": {
+    "@types/pg": "8.23.1"
   }
 }
