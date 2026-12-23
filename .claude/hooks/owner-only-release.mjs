@@ -135,7 +135,8 @@ function packages(args) {
   const words = positional(args, new Set(['--filter', '-F', '-C', '--dir', '-w', '--workspace', '--prefix', '--cwd', '--tag', '--registry', '--access', '--otp']));
   const sub = words[0] === 'npm' || words[0] === 'exec' || words[0] === 'dlx' ? words.slice(1) : words;
   const publishes = ['publish', 'unpublish'].includes(sub[0]) || (/changeset/.test(sub[0] ?? '') && sub[1] === 'publish');
-  return publishes && !args.includes('--dry-run') && !args.includes('--dry-run=true') ? 'publishing a package' : null;
+  const dryRun = args.some((a, i) => a === '--dry-run=true' || (a === '--dry-run' && args[i + 1] !== 'false'));
+  return publishes && !dryRun ? 'publishing a package' : null;
 }
 
 function images(args) {
@@ -154,11 +155,12 @@ function images(args) {
 
 function check(words) {
   let i = 0;
-  let prefixed = false;
+  let prefix = '';
   while (i < words.length) {
-    if (PREFIXES.has(words[i])) prefixed = true;
-    else if (prefixed && ['-u', '-g', '-s', '-k'].includes(words[i])) i += 1;
-    else if (!/^\w+=/.test(words[i]) && !(prefixed && /^(?:-|\d+[smhd]?$)/.test(words[i]))) break;
+    if (PREFIXES.has(words[i])) prefix = words[i];
+    else if (prefix && ['-u', '-g', '-s', '-k'].includes(words[i])) i += 1;
+    else if (prefix === 'npx' && ['-p', '--package'].includes(words[i])) i += 1;
+    else if (!/^\w+=/.test(words[i]) && !(prefix && /^(?:-|\d+[smhd]?$)/.test(words[i]))) break;
     i += 1;
   }
   const name = (word = '') => word.split(/[\\/]/).at(-1).replace(/\.(?:exe|cmd)$/i, '');
