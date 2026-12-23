@@ -46,6 +46,7 @@ describe('owner-only release hook', () => {
     'bash -c "gh release create v1"',
     'npm publish --dry-run=false',
     'npx changeset publish',
+    'corepack pnpm publish',
     'npx -y @changesets/cli@2 publish',
     'gh pr create --body "Blocks `npm publish`"',
     'url="$(gh release create v1)"',
@@ -118,6 +119,7 @@ describe('public release check', () => {
   const analysis = { commit_sha: 'abc', error: '' };
   const admin = { actor_id: 5, actor_type: 'RepositoryRole', bypass_mode: 'always' };
   const v = { ref_name: { include: ['refs/tags/v*'], exclude: [] } };
+  const statusChecks = { strict_required_status_checks_policy: true, required_status_checks: [{ context: 'ci-gate', integration_id: 15368 }] };
   const good: Record<string, unknown> = {
     ...Object.fromEntries(files.map(file)),
     [R]: { private: false, security_and_analysis: { secret_scanning: on, secret_scanning_push_protection: on } },
@@ -127,16 +129,17 @@ describe('public release check', () => {
     [main]: [
       { type: 'deletion' },
       { type: 'non_fast_forward' },
+      { type: 'required_linear_history' },
       { type: 'pull_request', parameters: { required_approving_review_count: 1, require_code_owner_review: true } },
-      { type: 'required_status_checks', parameters: { required_status_checks: [{ context: 'ci-gate' }] } },
+      { type: 'required_status_checks', parameters: statusChecks },
     ],
     [`${R}/rulesets`]: [1, 2, 3].map((id) => ({ id, enforcement: 'active' })),
     [`${R}/rulesets/1`]: { target: 'branch', conditions: {}, bypass_actors: [], rules: [{ type: 'pull_request' }] },
-    [`${R}/rulesets/2`]: { target: 'tag', conditions: v, bypass_actors: [], rules: [{ type: 'update' }, { type: 'deletion' }] },
+    [`${R}/rulesets/2`]: { target: 'tag', conditions: v, bypass_actors: [], rules: [{ type: 'update' }, { type: 'deletion' }, { type: 'non_fast_forward' }] },
     [`${R}/rulesets/3`]: { target: 'tag', conditions: v, bypass_actors: [admin], rules: [{ type: 'creation' }] },
     [`${R}/immutable-releases`]: { enabled: true },
     [`${R}/actions/permissions`]: { allowed_actions: 'selected', sha_pinning_required: true },
-    [`${R}/actions/permissions/selected-actions`]: { verified_allowed: false, patterns_allowed: ['ossf/scorecard-action@*'] },
+    [`${R}/actions/permissions/selected-actions`]: { github_owned_allowed: true, verified_allowed: false, patterns_allowed: ['ossf/scorecard-action@*'] },
     [`${R}/actions/permissions/workflow`]: { default_workflow_permissions: 'read', can_approve_pull_request_reviews: false },
     [`${R}/actions/permissions/fork-pr-contributor-approval`]: { approval_policy: 'all_external_contributors' },
     [`${R}/actions/runners`]: { total_count: 0 },
@@ -144,8 +147,10 @@ describe('public release check', () => {
     [`${R}/commits/main`]: { sha: 'abc' },
     [`${R}/code-scanning/analyses`]: ['actions', 'javascript-typescript'].map((l) => ({ ...analysis, category: `/language:${l}` })),
     [`${R}/code-scanning/alerts`]: [],
-    [`${R}/actions/workflows/scorecard.yml/runs`]: { workflow_runs: [{ conclusion: 'success' }] },
+    [`${R}/actions/workflows/scorecard.yml/runs`]: { workflow_runs: [{ conclusion: 'success', head_sha: 'abc' }] },
   };
+
+  const withChecks = (change: object) => [...(good[main] as object[]).slice(0, 4), { type: 'required_status_checks', parameters: { ...statusChecks, ...change } }];
 
   let dir = '';
   beforeAll(() => {
@@ -180,9 +185,13 @@ if [ "\${3:-}" = --jq ]; then jq -r "$4" <<< "$body"; else printf '%s' "$body"; 
     ['private vulnerability reporting', `${R}/private-vulnerability-reporting`, { enabled: false }],
     ['no open high or critical Dependabot alerts', `${R}/dependabot/alerts`, [{}]],
     ['main: PR, code owner', main, (good[main] as object[]).slice(1)],
-    ['main: PR, code owner', main, (good[main] as object[]).slice(0, 3)],
+    ['main: PR, code owner', main, (good[main] as object[]).slice(0, 4)],
+    ['main: PR, code owner', main, withChecks({ strict_required_status_checks_policy: false })],
+    ['main: PR, code owner', main, withChecks({ required_status_checks: [{ context: 'ci-gate', integration_id: 1 }] })],
     ['main: nobody can bypass', `${R}/rulesets/1`, { ...(good[`${R}/rulesets/1`] as object), bypass_actors: [admin] }],
     ['v* tags', `${R}/rulesets/2`, { ...(good[`${R}/rulesets/2`] as object), bypass_actors: [admin] }],
+    ['v* tags', `${R}/rulesets/2`, { ...(good[`${R}/rulesets/2`] as object), rules: [{ type: 'update' }, { type: 'deletion' }] }],
+    ['v* tags', `${R}/rulesets/3`, { ...(good[`${R}/rulesets/3`] as object), bypass_actors: [] }],
     ['v* tags', `${R}/rulesets/3`, { ...(good[`${R}/rulesets/3`] as object), bypass_actors: [{ ...admin, actor_id: 4 }] }],
     ['v* tags', `${R}/rulesets/2`, { ...(good[`${R}/rulesets/2`] as object), conditions: { ref_name: { include: ['refs/tags/x*'], exclude: [] } } }],
     ['releases are immutable', `${R}/immutable-releases`, { enabled: false }],
@@ -190,14 +199,16 @@ if [ "\${3:-}" = --jq ]; then jq -r "$4" <<< "$body"; else printf '%s' "$body"; 
     ['Actions: allowlist', `${R}/actions/permissions`, { allowed_actions: 'selected', sha_pinning_required: false }],
     ['Actions: read-only token', `${R}/actions/permissions/workflow`, { default_workflow_permissions: 'write', can_approve_pull_request_reviews: false }],
     ['Actions: outside contributors', `${R}/actions/permissions/fork-pr-contributor-approval`, { approval_policy: 'first_time_contributors' }],
-    ['Actions: only GitHub', `${R}/actions/permissions/selected-actions`, { verified_allowed: false, patterns_allowed: ['*'] }],
+    ['Actions: only GitHub', `${R}/actions/permissions/selected-actions`, { github_owned_allowed: true, verified_allowed: false, patterns_allowed: ['*'] }],
+    ['Actions: only GitHub', `${R}/actions/permissions/selected-actions`, { github_owned_allowed: false, verified_allowed: false, patterns_allowed: [] }],
     ['no repository self-hosted runners', `${R}/actions/runners`, { total_count: 1 }],
     ['CI green on main', `${R}/commits/main/check-runs`, { check_runs: [] }],
     ['CI green on main', `${R}/commits/main/check-runs`, { check_runs: ['success', 'failure'].map((conclusion) => ({ app: { slug: 'github-actions' }, conclusion })) }],
     ['CodeQL has analysed', `${R}/commits/main`, { sha: 'newer' }],
     ['CodeQL has analysed the head of main', `${R}/code-scanning/analyses`, []],
     ['no open high code scanning alerts', `${R}/code-scanning/alerts`, [{}]],
-    ['Scorecard ran on main', `${R}/actions/workflows/scorecard.yml/runs`, { workflow_runs: [{ conclusion: 'startup_failure' }] }],
+    ['Scorecard ran on the head of main', `${R}/actions/workflows/scorecard.yml/runs`, { workflow_runs: [{ conclusion: 'success', head_sha: 'old' }] }],
+    ['Scorecard ran on the head of main', `${R}/actions/workflows/scorecard.yml/runs`, { workflow_runs: [{ conclusion: 'startup_failure' }] }],
   ])('RED-PROOF: %s fails when broken', (name, path, body) => {
     const { stdout, status } = check({ [path]: body });
     expect(stdout.split('\n').some((line) => line.startsWith(`${'FAIL'.padEnd(9)}${name}`))).toBe(true);

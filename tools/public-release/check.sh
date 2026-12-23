@@ -43,12 +43,13 @@ api "no open high or critical Dependabot alerts" "$R/dependabot/alerts?state=ope
 
 api "main: PR, code owner and ci-gate required" "$R/rules/branches/main" '
   (map(.type)) as $t
-  | (["deletion","non_fast_forward","pull_request","required_status_checks"] - $t) as $missing
+  | (["deletion","non_fast_forward","required_linear_history","pull_request","required_status_checks"] - $t) as $missing
   | [.[] | select(.type == "pull_request") | .parameters] as $pr
-  | [.[] | select(.type == "required_status_checks") | .parameters.required_status_checks[].context] as $checks
+  | [.[] | select(.type == "required_status_checks") | .parameters] as $checks
   | if ($missing | length) > 0 then "missing: \($missing | join(", "))"
     elif ([$pr[] | select(.required_approving_review_count >= 1 and .require_code_owner_review)] | length) == 0 then "no code-owner approval"
-    elif ($checks | index("ci-gate")) == null then "ci-gate not required"
+    elif any($checks[]; .required_status_checks[] | .context == "ci-gate" and .integration_id == 15368) | not then "ci-gate from GitHub Actions not required"
+    elif any($checks[]; .strict_required_status_checks_policy) | not then "stale branches can merge"
     else "ok" end'
 
 # Bypass lists are only in each ruleset's detail, and GitHub leaves them out for a caller who may not see them.
@@ -70,17 +71,18 @@ rules() { # NAME JQ (input: every active ruleset, with details)
 rules "main: nobody can bypass the rules" '
   [.[] | select(.target == "branch" and any(.rules[]; .type == "pull_request" or .type == "required_status_checks" or .type == "deletion" or .type == "non_fast_forward"))]
   | if length == 0 then "no branch ruleset" elif all(.[]; .bypass_actors == []) then "ok" else "bypass list is not empty" end'
-# Only admins (repository role 5, organization admins) may create a v* tag; nobody may move or delete one.
+# Only admins (repository role 5, organization admins) may create a v* tag; nobody may move or delete one. One ruleset
+# that holds a rule is enough: rulesets add up, and a bypass in one does not lift the same rule in another.
 rules "v* tags: admin-only, never moved or deleted" '
   [.[] | select(.target == "tag" and (.conditions.ref_name | (.include | any(. == "refs/tags/v*" or . == "~ALL")) and .exclude == []))] as $t
   | def held($type; ok): any($t[]; any(.rules[]; .type == $type) and all(.bypass_actors[]; ok));
     def admin: (.actor_type == "RepositoryRole" and .actor_id == 5) or .actor_type == "OrganizationAdmin";
-  [if held("creation"; admin) then empty else "creation" end, if held("update"; false) then empty else "update" end, if held("deletion"; false) then empty else "deletion" end]
+  [if held("creation"; admin) and any($t[].bypass_actors[]; admin) then empty else "creation" end, if held("update"; false) then empty else "update" end, if held("non_fast_forward"; false) then empty else "force push" end, if held("deletion"; false) then empty else "deletion" end]
   | if length == 0 then "ok" else "not restricted: \(join(", "))" end'
 
 api "releases are immutable" "$R/immutable-releases" 'if .enabled then "ok" else "off" end'
 api "Actions: allowlist and SHA pinning" "$R/actions/permissions" 'if .allowed_actions != "selected" then "allowed_actions: \(.allowed_actions)" elif .sha_pinning_required then "ok" else "SHA pinning off" end'
-api "Actions: only GitHub and Scorecard actions" "$R/actions/permissions/selected-actions" '(.patterns_allowed - ["ossf/scorecard-action@*"]) as $extra | if .verified_allowed != false then "verified_allowed: \(.verified_allowed)" elif ($extra | length) > 0 then "also allowed: \($extra | join(", "))" else "ok" end'
+api "Actions: only GitHub and Scorecard actions" "$R/actions/permissions/selected-actions" '(.patterns_allowed - ["ossf/scorecard-action@*"]) as $extra | if .verified_allowed != false then "verified_allowed: \(.verified_allowed)" elif .github_owned_allowed != true then "GitHub actions not allowed" elif ($extra | length) > 0 then "also allowed: \($extra | join(", "))" else "ok" end'
 api "Actions: read-only token, no PR approval" "$R/actions/permissions/workflow" 'if .default_workflow_permissions == "read" and .can_approve_pull_request_reviews == false then "ok" else "too broad" end'
 api "Actions: outside contributors need approval" "$R/actions/permissions/fork-pr-contributor-approval" 'if .approval_policy == "all_external_contributors" then "ok" else .approval_policy // empty end'
 api "no repository self-hosted runners" "$R/actions/runners" 'if .total_count == 0 then "ok" else "\(.total_count) registered" end'
@@ -95,7 +97,8 @@ api "CodeQL has analysed the head of main" "$R/code-scanning/analyses?ref=refs/h
 for s in critical high; do
   api "no open $s code scanning alerts" "$R/code-scanning/alerts?state=open&severity=$s&ref=refs/heads/main&per_page=100" 'if type != "array" then empty elif length == 0 then "ok" else "\(length) open" end'
 done
-api "Scorecard ran on main" "$R/actions/workflows/scorecard.yml/runs?branch=main&per_page=1" '.workflow_runs[0].conclusion | if . == "success" then "ok" else . // "no completed run" end'
+api "Scorecard ran on the head of main" "$R/actions/workflows/scorecard.yml/runs?branch=main&per_page=1" '
+  .workflow_runs[0] | if .conclusion != "success" then .conclusion // "no completed run" elif .head_sha != env.HEAD_SHA then "older commit" else "ok" end'
 
 echo
 echo "Check by eye: push protection bypass is limited to named roles and malware alerts are on (Settings > Advanced"

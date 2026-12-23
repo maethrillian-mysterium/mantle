@@ -7,7 +7,7 @@ import { fileURLToPath } from 'node:url';
 
 const SHELLS = new Set(['bash', 'sh', 'zsh', 'dash']);
 const PREFIXES = new Set(
-  ['sudo', 'env', 'command', 'exec', 'time', 'nohup', 'timeout', 'npx', 'if', 'then', 'else', 'elif', 'do', 'while', 'until', '{', '!'],
+  ['sudo', 'env', 'command', 'exec', 'time', 'nohup', 'timeout', 'npx', 'corepack', 'if', 'then', 'else', 'elif', 'do', 'while', 'until', '{', '!'],
 );
 const API_VALUE_FLAGS = new Set(
   ['-X', '--method', '-f', '-F', '--field', '--raw-field', '--input', '-H', '--header', '-q', '--jq', '-t', '--template', '--cache', '-p', '--preview', '--hostname'],
