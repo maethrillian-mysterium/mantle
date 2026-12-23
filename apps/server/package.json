@@ -12,6 +12,7 @@
     "start": "node dist/main.js"
   },
   "dependencies": {
+    "@fastify/rate-limit": "11.3.0",
     "@mantle/contract": "workspace:*",
     "fastify": "5.12.10"
   }
