@@ -453,7 +453,8 @@ final_desired() {
 # resolution, last-push approval; required checks (a live check missing from the rendered list), strict;
 # enforcement; bypass list (an actor, or its bypass_mode, not in live); removal of any rule type; target; the ref
 # conditions (a live include pattern the rendered include lacks, a rendered exclude pattern live lacks); a live
-# check pinned to an integration_id the rendered body does not carry; a set live rule parameter the template drops.
+# check pinned to an integration_id the rendered body does not carry; a set live rule parameter the template drops
+# (an object parameter is set only if any of its values is set).
 # shellcheck disable=SC2016
 weaken_fields() {
   jq -nc --argjson l "$1" --argjson d "$2" '
@@ -467,7 +468,10 @@ weaken_fields() {
     def inc($r): ($r.conditions.ref_name.include // []);
     def exc($r): ($r.conditions.ref_name.exclude // []);
     def pairs($r): [rsc($r).required_status_checks[]? | {context, integration_id}];
-    def isset($v): ($v != null and $v != false and $v != [] and $v != {} and $v != 0 and $v != "");
+    # An object counts as set only if one of its values is set: GitHub reads back default-valued nested
+    # parameters such as dismissal_restriction {"enabled":false,"allowed_actors":[]}, which restrict nothing.
+    def isset($v): if ($v | type) == "object" then any($v[]; isset(.))
+      else ($v != null and $v != false and $v != [] and $v != 0 and $v != "") end;
     [
       (types($l)[] | select(. as $t | (types($d) | index($t)) | not) | "rule removed: " + .),
       (if rule($l; "pull_request") != null and rule($d; "pull_request") != null then
