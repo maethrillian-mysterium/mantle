@@ -221,6 +221,12 @@ if [ "\${3:-}" = --jq ]; then jq -r "$4" <<< "$body"; else printf '%s' "$body"; 
     expect(status).toBe(1);
   });
 
+  it('RED-PROOF: a ruleset list that may have a second page is UNKNOWN', () => {
+    const { stdout, status } = check({ [`${R}/rulesets`]: Array(100).fill({ id: 1, enforcement: 'active' }) });
+    expect(stdout).toMatch(/^UNKNOWN +main: nobody can bypass/m);
+    expect(status).toBe(1);
+  });
+
   it.each([`${R}/dependabot/alerts`, `${R}/secret-scanning/alerts`, `${R}/code-scanning/alerts`])(
     'RED-PROOF: a non-list answer from %s is UNKNOWN',
     (path) => {

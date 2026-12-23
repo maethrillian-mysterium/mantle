@@ -54,7 +54,7 @@ api "main: PR, code owner and ci-gate required" "$R/rules/branches/main" '
 
 # Bypass lists are only in each ruleset's detail, and GitHub leaves them out for a caller who may not see them.
 rulesets='[]'
-if ids=$(gh api "$R/rulesets?per_page=100" 2> /dev/null | jq -er '[.[] | select(.enforcement == "active") | .id] | join(" ")' 2> /dev/null); then
+if ids=$(gh api "$R/rulesets?per_page=100" 2> /dev/null | jq -er 'if length >= 100 then error("more than one page") else [.[] | select(.enforcement == "active") | .id] | join(" ") end' 2> /dev/null); then
   for id in $ids; do
     one=$(gh api "$R/rulesets/$id" 2> /dev/null) && rulesets=$(jq -c --argjson one "$one" '. + [$one]' <<< "$rulesets") || { rulesets=""; break; }
   done

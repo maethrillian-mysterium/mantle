@@ -41,10 +41,10 @@ Made public on 2026-12-23. Rows marked DONE were checked against the live settin
 | Org base permission "No permission" or "Read"; new collaborators get least privilege | OSPS-AC-02.01 | DONE |
 | Change visibility to public | OSPS-QA-01.01 | DONE |
 | Fork PR workflows from outside contributors need approval | OSPS-BR-01.03 | DONE ("Require approval for all external contributors"; set by hand, the kit only sets the private-repo fork policy) |
-| No self-hosted runners on this repo | GitHub security hardening for Actions | OWNER: keep runners GitHub-hosted |
+| No self-hosted runners on this repo | GitHub security hardening for Actions | DONE 2026-12-23 (organization setting; mantle is not selected) |
 | Apply the settings kit: `main` ruleset (no direct commits, no deletion, required `ci-gate`, owner review), tag ruleset, Actions policy, secret scanning and push protection, private vulnerability reporting | OSPS-AC-03.01, AC-03.02, QA-03.01; GitHub | DONE |
 | Agent identity is not the owner (owner cannot approve own PRs) | hardening skill 6 | DONE |
-| CodeQL and Scorecard start running | GitHub; OpenSSF Scorecard | OPEN: confirm both are green after the next push to `main` |
+| CodeQL and Scorecard start running | GitHub; OpenSSF Scorecard | DONE 2026-12-23 (both green on `main`) |
 | Renovate can read the repo and its preset | estate | OWNER: grant the Renovate bot access in the new org; the preset is `ranklancer/renovate-config` |
 
 ## Before every release
