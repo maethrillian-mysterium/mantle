@@ -49,11 +49,13 @@ scanning, push protection and CodeQL on a private repo still need the paid GitHu
 add-ons; until then the compensating controls are gitleaks in CI and pre-commit, and Semgrep. At the public flip, add
 (all free for public repos):
 
-- CodeQL default setup (JavaScript/TypeScript, Actions).
+- CodeQL (`.github/workflows/codeql.yml`, JavaScript/TypeScript and Actions; skipped while private).
 - Secret scanning and push protection.
 - Private vulnerability reporting (then update `SECURITY.md`).
-- OpenSSF Scorecard action with SARIF upload and the README badge.
+- OpenSSF Scorecard (`.github/workflows/scorecard.yml`, skipped while private), then the README badge.
 - The pre-public scrub of all history and refs (hardening skill section 7.5).
+
+The full go-public checklist and its status is in [going-public.md](going-public.md).
 
 ## Who authors and who approves
 

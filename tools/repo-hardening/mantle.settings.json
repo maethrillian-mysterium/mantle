@@ -1,12 +1,25 @@
 {
   "description": "Vendor-neutral human-in-the-loop approval layer for automation platforms and AI agents: a machine asks, a human decides, Mantle proves who decided what.",
-  "topics": ["human-in-the-loop", "approvals", "ai-agents", "n8n", "workflow-automation", "audit-log", "typescript", "self-hosted"],
-  "required_checks": ["ci-gate"],
+  "topics": [
+    "human-in-the-loop",
+    "approvals",
+    "ai-agents",
+    "n8n",
+    "workflow-automation",
+    "audit-log",
+    "typescript",
+    "self-hosted"
+  ],
+  "required_checks": [
+    "ci-gate"
+  ],
   "review_profile": "owner-review",
   "squash_merge_commit_message": "COMMIT_MESSAGES",
   "strict": true,
   "require_signatures": false,
-  "allowed_action_patterns": [],
+  "allowed_action_patterns": [
+    "ossf/scorecard-action@*"
+  ],
   "retention_days": 30,
   "environments": {}
 }

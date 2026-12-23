@@ -1,7 +1,7 @@
 # Security policy
 
 Mantle handles approval decisions and may carry sensitive alert data, so security reports are welcome and taken
-seriously. Do not open a public issue, pull request or discussion for a vulnerability.
+seriously.
 
 ## Supported versions
 
@@ -10,10 +10,9 @@ will be published here.
 
 ## Reporting a vulnerability
 
-- While the repository is private: open a private security issue visible only to collaborators, or a draft GitHub
-  Security Advisory from the Security tab if it is offered.
-- Once the repository is public: use **Security > Report a vulnerability** (GitHub private vulnerability
-  reporting). That is the only intake; there is no personal contact address.
+Use **Security > Report a vulnerability** on this repository (GitHub private vulnerability reporting). Only the
+maintainers see the report. That is the only intake; there is no personal contact address. Do not report a
+vulnerability in a public issue, pull request or discussion.
 
 Include the affected component, steps to reproduce, impact, and any suggested fix. Never include real credentials,
 resume URLs, API keys or alert payloads; redact them.
@@ -23,7 +22,12 @@ resume URLs, API keys or alert payloads; redact them.
 - Acknowledgement within 7 days, and a triage verdict within 14 days.
 - Fixes ship through the normal pull-request flow (squash merge, required `ci-gate` check, owner review) and are
   credited in the release notes unless you ask otherwise.
-- Coordinated disclosure: please allow up to 90 days for a fix before public disclosure.
+- Coordinated disclosure: please allow up to 90 days for a fix before public disclosure. Fixed vulnerabilities are
+  published as GitHub Security Advisories on this repository.
+
+## Maintainers with access to sensitive resources
+
+- [ranklancer](https://github.com/ranklancer): owner; repository admin, release tags, security advisories.
 
 ## Scope
 

@@ -1,7 +1,8 @@
 # Contributing to Mantle
 
-Mantle is pre-alpha and not yet open to outside contributions. Once the repository is public (v1.0), outside
-contributions will need a signed CLA (constitution VIII.2); the CLA bot will be linked here.
+Mantle is pre-alpha and does not accept outside code contributions yet. Bug reports and feature ideas are welcome
+as GitHub issues. Everyone taking part follows the [Code of Conduct](CODE_OF_CONDUCT.md).
+Outside code contributions will open once a CLA is in place (constitution VIII.2); the CLA bot will be linked here.
 
 ## How work moves
 

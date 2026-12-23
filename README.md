@@ -75,7 +75,8 @@ pnpm typecheck
 pnpm test
 ```
 
-Contributions follow spec-driven development and owner review; see [CONTRIBUTING.md](CONTRIBUTING.md).
+Contributions follow spec-driven development and owner review; see [CONTRIBUTING.md](CONTRIBUTING.md) and the
+[Code of Conduct](CODE_OF_CONDUCT.md). Questions and bug reports go to GitHub issues.
 
 ## Security
 
