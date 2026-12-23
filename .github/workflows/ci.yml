@@ -107,6 +107,31 @@ jobs:
           OSV_IMAGE: ghcr.io/google/osv-scanner:v2.8.0@sha256:ac5adadd5ad1bedcb2b09b68f7955084237754dbcc2cb77220fdb05d3d71cb7e
         run: bash scripts/ci-deps.sh
 
+  # Build, lint, type-check and test the TypeScript workspace (spec 001 constitution VII). No dependency cache, so no
+  # cache-poisoning path; pnpm comes from corepack at the version pinned in package.json `packageManager`.
+  node:
+    needs: changes
+    if: ${{ github.event_name == 'pull_request' && needs.changes.outputs.docs_only != 'true' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: "22"
+      - name: Enable pnpm (corepack, version from packageManager)
+        run: corepack enable
+      - name: Install (frozen lockfile; install scripts denied by pnpm-workspace.yaml)
+        run: pnpm install --frozen-lockfile
+      - run: pnpm lint
+      - run: pnpm typecheck
+      - run: pnpm test
+      - run: pnpm build
+      - name: Generated contract files match openapi.yaml
+        run: pnpm check:generated
+
   # On a PR: every commit in the range plus the PR title and body. On a push to main: the pushed range, the backstop
   # that sees the final squash commit.
   commit-emails:
@@ -139,7 +164,7 @@ jobs:
   # The single required check. Runs even when a needed job failed or was skipped; scripts/ci-gate.sh decides.
   ci-gate:
     if: ${{ !cancelled() }}
-    needs: [changes, supply, deps, commit-emails]
+    needs: [changes, supply, deps, node, commit-emails]
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
@@ -162,5 +187,6 @@ jobs:
           DOCS_ONLY: ${{ needs.changes.outputs.docs_only }}
           R_SUPPLY: ${{ needs.supply.result }}
           R_DEPS: ${{ needs.deps.result }}
+          R_NODE: ${{ needs.node.result }}
           R_COMMIT_EMAILS: ${{ needs.commit-emails.result }}
         run: bash scripts/ci-gate.sh
