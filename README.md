@@ -1,6 +1,6 @@
 # Mantle
 
-[![ci](https://github.com/ranklancer/mantle/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/ranklancer/mantle/actions/workflows/ci.yml)
+[![ci](https://github.com/maethrillian-mysterium/mantle/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/maethrillian-mysterium/mantle/actions/workflows/ci.yml)
 ![status: pre-alpha](https://img.shields.io/badge/status-pre--alpha-orange)
 ![license: AGPL-3.0-only](https://img.shields.io/badge/license-AGPL--3.0--only-blue)
 

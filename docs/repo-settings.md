@@ -4,14 +4,14 @@ Settings are code: `tools/repo-hardening/mantle.settings.json` is the desired st
 vendored kit (`tools/repo-hardening/`, see `VENDORED.md`). Nobody clicks settings by hand. Changes go through a PR
 that edits the settings file, then a re-run of the kit by the owner.
 
-## Classification (2026-12-20)
+## Classification (updated 2026-12-23, after the move to the organization)
 
 | item | value |
 |---|---|
-| owner | `ranklancer`, personal account (not an organization) |
+| owner | `maethrillian-mysterium` organization (moved from `ranklancer` on or before 2026-12-23; the old URL redirects) |
 | visibility | private; public at v1.0 |
 | ecosystems | npm/pnpm (TypeScript monorepo, ADR-0001), GitHub Actions, container image (later) |
-| agents open PRs | yes, as the machine account `caradon-harness` (write, not admin, not a code owner) |
+| agents open PRs | yes, as a machine account (write, not admin, not a code owner); see "Who authors and who approves" |
 | review profile | `owner-review`: 1 approval from the code owner (`ranklancer`), stale approvals dismissed |
 
 ## What the kit applies
@@ -44,9 +44,10 @@ Trivy (image vulnerabilities), hadolint (Dockerfile lint) and an SBOM (CycloneDX
 
 ## Plan limits and what changes at public v1.0
 
-A private repo on a personal account cannot have GitHub secret scanning, push protection, CodeQL or private
-vulnerability reporting. The compensating controls are gitleaks in CI and pre-commit, and Semgrep. At the public
-flip, add (all free for public repos):
+Organization plans allow rulesets, required checks, auto-merge and a merge queue on private repos. GitHub secret
+scanning, push protection and CodeQL on a private repo still need the paid GitHub Secret Protection / Code Security
+add-ons; until then the compensating controls are gitleaks in CI and pre-commit, and Semgrep. At the public flip, add
+(all free for public repos):
 
 - CodeQL default setup (JavaScript/TypeScript, Actions).
 - Secret scanning and push protection.
@@ -54,16 +55,22 @@ flip, add (all free for public repos):
 - OpenSSF Scorecard action with SARIF upload and the README badge.
 - The pre-public scrub of all history and refs (hardening skill section 7.5).
 
+## Who authors and who approves
+
+GitHub never lets a PR's author approve it, and the `owner-review` profile requires one code-owner approval. So agent
+PRs must be opened by an identity other than the owner's: a machine user with Write (no admin) on this repo, or a
+GitHub App. Agents and bots author; the owner approves and merges. If agents push as the owner, every PR deadlocks.
+
 ## Applying (owner only)
 
-Cloud agent sessions cannot write repository settings, and `caradon-harness` is not an admin, so the owner runs the
-kit from their own machine with their own `gh` login:
+Cloud agent sessions cannot write repository settings (the session proxy refuses them, whatever the account's
+role), so the owner runs the kit from their own machine with their own `gh` login:
 
 ```bash
-gh auth status                      # must show ranklancer with admin on ranklancer/mantle
+gh auth status                      # must show an org owner with admin on maethrillian-mysterium/mantle
 cd tools/repo-hardening
-./apply-repo-settings.sh ranklancer/mantle --config mantle.settings.json --repo-dir ../..            # dry-run
-./apply-repo-settings.sh ranklancer/mantle --config mantle.settings.json --repo-dir ../.. --apply    # apply + read-back
+./apply-repo-settings.sh maethrillian-mysterium/mantle --config mantle.settings.json --repo-dir ../..            # dry-run
+./apply-repo-settings.sh maethrillian-mysterium/mantle --config mantle.settings.json --repo-dir ../.. --apply    # apply + read-back
 ```
 
 Read the dry-run output before `--apply`. The read-back report lands in `~/repo-settings-readbacks/`; it, not the
