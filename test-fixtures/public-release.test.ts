@@ -200,7 +200,7 @@ if [ "\${3:-}" = --jq ]; then jq -r "$4" <<< "$body"; else printf '%s' "$body"; 
     ['Scorecard ran on main', `${R}/actions/workflows/scorecard.yml/runs`, { workflow_runs: [{ conclusion: 'startup_failure' }] }],
   ])('RED-PROOF: %s fails when broken', (name, path, body) => {
     const { stdout, status } = check({ [path]: body });
-    expect(stdout).toMatch(new RegExp(`^FAIL +${name.replace('*', '\\*')}`, 'm'));
+    expect(stdout.split('\n').some((line) => line.startsWith(`${'FAIL'.padEnd(9)}${name}`))).toBe(true);
     expect(status).toBe(1);
   });
 
