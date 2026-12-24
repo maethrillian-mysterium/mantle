@@ -20,8 +20,9 @@ Each task names the acceptance criteria it satisfies. `[P]` = can run in paralle
 ## Slice 3: Ingest
 - [ ] T3.1 Integration keys: hashed, shown once, never listed (AC1.6). (S)
 - [ ] T3.2 `POST /v1/requests` with validation, idempotency (AC1.1, AC1.2), allowlist (AC1.4). (S)
-- [ ] T3.3 Rate limits, body cap, sampled auth-failure audit (AC1.3, AC1.5). (S)
+- [ ] T3.3 Rate limits per key (per-IP limit done, `src/http/rate-limit.ts`; give keys their own store), body cap, sampled auth-failure audit (AC1.3, AC1.5). (S)
 - [ ] T3.4 Read and cancel endpoints. (S)
+- [ ] T3.5 Trusted proxy setting: specific addresses only, never `true`. Needed before running behind a reverse proxy, where all clients would otherwise share one IP limit (AC1.5, AC3.2). (O)
 
 ## Slice 4: Decide
 - [ ] T4.1 OIDC code flow + PKCE, sessions, IdP re-validation (AC3.1, AC3.1a). (O)
