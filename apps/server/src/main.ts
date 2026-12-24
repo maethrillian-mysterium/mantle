@@ -3,7 +3,7 @@ import { ConfigError, describeConfig, loadConfig } from './config.js';
 
 try {
   const config = loadConfig(process.env);
-  const app = buildApp(config);
+  const app = await buildApp(config);
   app.log.info({ config: describeConfig(config) }, 'starting');
   await app.listen({ host: config.host, port: config.port });
 } catch (e) {

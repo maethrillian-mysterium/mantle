@@ -1,5 +1,6 @@
 import Fastify, { type FastifyInstance, type FastifyServerOptions } from 'fastify';
 import type { Config } from './config.js';
+import { installRateLimit } from './http/rate-limit.js';
 import { installRouteAuthGuard } from './http/route-auth.js';
 
 export interface BuildAppOptions {
@@ -7,7 +8,7 @@ export interface BuildAppOptions {
   logStream?: { write(msg: string): void };
 }
 
-export function buildApp(_config: Config, opts: BuildAppOptions = {}): FastifyInstance {
+export async function buildApp(_config: Config, opts: BuildAppOptions = {}): Promise<FastifyInstance> {
   const options: FastifyServerOptions = {
     logger: {
       level: opts.logStream ? 'info' : 'warn',
@@ -35,6 +36,7 @@ export function buildApp(_config: Config, opts: BuildAppOptions = {}): FastifyIn
   };
   const app = Fastify(options);
 
+  await installRateLimit(app); // before the guard, so refused requests count too
   installRouteAuthGuard(app);
 
   // Fixed, data-free fallbacks, then lock the setters so nothing can later install a handler
