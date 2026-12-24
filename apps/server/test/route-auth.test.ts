@@ -1,3 +1,4 @@
+import type { FastifyInstance } from 'fastify';
 import { describe, expect, it } from 'vitest';
 import { buildApp } from '../src/app.js';
 import { assertRoutesDeclareAuth, type RouteRecord } from '../src/http/route-auth.js';
@@ -7,7 +8,7 @@ const config = loadConfig({ MANTLE_AUDIT_KEY_REF: 'ref' });
 
 describe('route auth enumeration (AC3.4)', () => {
   it('every registered route declares config.auth', async () => {
-    const app = buildApp(config);
+    const app = await buildApp(config);
     await app.ready();
     expect(app.routeTable.length).toBeGreaterThan(0);
     expect(() => assertRoutesDeclareAuth(app.routeTable)).not.toThrow();
@@ -22,7 +23,7 @@ describe('route auth enumeration (AC3.4)', () => {
   });
 
   it('RED-PROOF: registering a route without config.auth is caught', async () => {
-    const app = buildApp(config);
+    const app = await buildApp(config);
     await expect(
       (async () => {
         app.get('/naked', async () => ({ ok: true }));
@@ -32,7 +33,7 @@ describe('route auth enumeration (AC3.4)', () => {
   });
 
   it('RED-PROOF: an invalid auth value is caught', async () => {
-    const app = buildApp(config);
+    const app = await buildApp(config);
     await expect(
       (async () => {
         app.get('/weird', { config: { auth: 'anything' as never } }, async () => ({}));
@@ -42,7 +43,7 @@ describe('route auth enumeration (AC3.4)', () => {
   });
 
   it('a route with explicit auth registers fine', async () => {
-    const app = buildApp(config);
+    const app = await buildApp(config);
     app.get('/x', { config: { auth: 'session' } }, async () => ({ ok: true }));
     await app.ready();
     expect(app.routeTable.find((r) => r.url === '/x')?.auth).toBe('session');
@@ -51,14 +52,14 @@ describe('route auth enumeration (AC3.4)', () => {
 });
 
 describe('request-time enforcement (H1, M4)', () => {
-  const anon = async (app: ReturnType<typeof buildApp>, url: string) => {
+  const anon = async (app: FastifyInstance, url: string) => {
     const res = await app.inject({ method: 'GET', url });
     await app.close();
     return res;
   };
 
   it('session route returns 401 anonymously and never runs the handler', async () => {
-    const app = buildApp(config);
+    const app = await buildApp(config);
     let ran = false;
     app.get('/s', { config: { auth: 'session' } }, async () => ((ran = true), { secret: 1 }));
     const res = await anon(app, '/s');
@@ -68,19 +69,19 @@ describe('request-time enforcement (H1, M4)', () => {
   });
 
   it('api_key route returns 401 anonymously', async () => {
-    const app = buildApp(config);
+    const app = await buildApp(config);
     app.get('/k', { config: { auth: 'api_key' } }, async () => ({ secret: 1 }));
     expect((await anon(app, '/k')).statusCode).toBe(401);
   });
 
   it('auth: none route stays public', async () => {
-    const app = buildApp(config);
+    const app = await buildApp(config);
     app.get('/p', { config: { auth: 'none' } }, async () => ({ ok: 1 }));
     expect((await anon(app, '/p')).statusCode).toBe(200);
   });
 
   it('a registered verifier is the only way past a non-none mode', async () => {
-    const app = buildApp(config);
+    const app = await buildApp(config);
     app.authVerifiers.set('api_key', (r) => r.headers['x-test'] === 'yes');
     app.get('/k', { config: { auth: 'api_key' } }, async () => ({ ok: 1 }));
     expect((await app.inject({ method: 'GET', url: '/k' })).statusCode).toBe(401);
@@ -88,13 +89,13 @@ describe('request-time enforcement (H1, M4)', () => {
     await app.close();
   });
 
-  it('the registry is empty in slice 1', () => {
-    const app = buildApp(config);
+  it('the registry is empty in slice 1', async () => {
+    const app = await buildApp(config);
     expect(app.authVerifiers.size).toBe(0);
   });
 
   it('M4: a later onRoute hook that REPLACES config (auth gone) is rejected at startup', async () => {
-    const app = buildApp(config);
+    const app = await buildApp(config);
     app.addHook('onRoute', (route) => {
       route.config = {};
     });
@@ -107,7 +108,7 @@ describe('request-time enforcement (H1, M4)', () => {
   });
 
   it('M4: config.auth stripped at runtime (past onReady) fails closed with 401 on the next request', async () => {
-    const app = buildApp(config);
+    const app = await buildApp(config);
     app.addHook('preHandler', async (request) => {
       delete (request.routeOptions.config as { auth?: unknown }).auth;
     });
@@ -121,7 +122,7 @@ describe('request-time enforcement (H1, M4)', () => {
   });
 
   it('M4: a later onRoute hook that strips config.auth in place is caught (registration or onReady)', async () => {
-    const app = buildApp(config);
+    const app = await buildApp(config);
     app.addHook('onRoute', (route) => {
       delete (route.config as { auth?: unknown }).auth;
     });
@@ -136,25 +137,25 @@ describe('request-time enforcement (H1, M4)', () => {
 
 describe('not-found / error handlers cannot serve data anonymously (M3)', () => {
   it('unknown path returns the fixed 404 body', async () => {
-    const app = buildApp(config);
+    const app = await buildApp(config);
     const res = await app.inject({ method: 'GET', url: '/nope' });
     expect(res.statusCode).toBe(404);
     expect(res.json()).toEqual({ error: { code: 'not_found', message: 'Not found' } });
     await app.close();
   });
 
-  it('a custom not-found handler cannot be registered after the factory', () => {
-    const app = buildApp(config);
+  it('a custom not-found handler cannot be registered after the factory', async () => {
+    const app = await buildApp(config);
     expect(() => app.setNotFoundHandler(async () => ({ leaked: 1 }))).toThrow(/app factory/);
   });
 
-  it('a custom error handler cannot be registered after the factory', () => {
-    const app = buildApp(config);
+  it('a custom error handler cannot be registered after the factory', async () => {
+    const app = await buildApp(config);
     expect(() => app.setErrorHandler(async () => ({ leaked: 1 }))).toThrow(/app factory/);
   });
 
   it('handler errors return a generic body without the message', async () => {
-    const app = buildApp(config);
+    const app = await buildApp(config);
     app.get('/boom', { config: { auth: 'none' } }, async () => {
       throw new Error('db password is hunter2');
     });

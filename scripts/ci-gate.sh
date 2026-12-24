@@ -7,6 +7,7 @@
 #   R_CHANGES         needs.changes.result
 #   DOCS_ONLY         needs.changes.outputs.docs_only
 #   R_DEPS            needs.deps.result          (may be skipped, but only for a docs-only PR)
+#   R_NODE            needs.node.result          (may be skipped, but only for a docs-only PR)
 #   R_SUPPLY          needs.supply.result        (always runs: must be success)
 #   R_COMMIT_EMAILS   needs.commit-emails.result (always runs: must be success)
 #
@@ -45,6 +46,7 @@ case "${EVENT_NAME:-}" in
     need_success supply "${R_SUPPLY:-}"
     need_success commit-emails "${R_COMMIT_EMAILS:-}"
     may_skip_when_docs_only deps "${R_DEPS:-}"
+    may_skip_when_docs_only node "${R_NODE:-}"
     ;;
   *) note "unknown event '${EVENT_NAME:-<unset>}'"; fail=1 ;;
 esac

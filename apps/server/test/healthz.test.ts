@@ -4,7 +4,7 @@ import { loadConfig } from '../src/config.js';
 
 describe('GET /healthz', () => {
   it('returns ok without auth', async () => {
-    const app = buildApp(loadConfig({ MANTLE_AUDIT_KEY_REF: 'ref' }));
+    const app = await buildApp(loadConfig({ MANTLE_AUDIT_KEY_REF: 'ref' }));
     const res = await app.inject({ method: 'GET', url: '/healthz' });
     expect(res.statusCode).toBe(200);
     expect(res.json()).toEqual({ status: 'ok' });
@@ -12,7 +12,7 @@ describe('GET /healthz', () => {
   });
   it('does not log the authorization header', async () => {
     const lines: string[] = [];
-    const app = buildApp(loadConfig({ MANTLE_AUDIT_KEY_REF: 'ref' }), {
+    const app = await buildApp(loadConfig({ MANTLE_AUDIT_KEY_REF: 'ref' }), {
       logStream: { write: (s: string) => void lines.push(s) },
     });
     await app.inject({ method: 'GET', url: '/healthz', headers: { authorization: 'Bearer canary-token-123' } });
@@ -24,7 +24,7 @@ describe('GET /healthz', () => {
 describe('log redaction (L13)', () => {
   it('logs path only and redacts x-api-key / idempotency-key', async () => {
     const lines: string[] = [];
-    const app = buildApp(loadConfig({ MANTLE_AUDIT_KEY_REF: 'ref' }), {
+    const app = await buildApp(loadConfig({ MANTLE_AUDIT_KEY_REF: 'ref' }), {
       logStream: { write: (s: string) => void lines.push(s) },
     });
     await app.inject({
