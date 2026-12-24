@@ -40,6 +40,7 @@ api "secret scanning push protection" "$R" '.security_and_analysis.secret_scanni
 api "no open secret alerts" "$R/secret-scanning/alerts?state=open&per_page=1" 'if type != "array" then empty elif length == 0 then "ok" else "open alerts" end'
 api "private vulnerability reporting" "$R/private-vulnerability-reporting" 'if .enabled then "ok" else "off" end'
 api "no open high or critical Dependabot alerts" "$R/dependabot/alerts?state=open&severity=high,critical&per_page=100" 'if type != "array" then empty elif length == 0 then "ok" else "\(length) open" end'
+api "Dependabot security updates" "$R/automated-security-fixes" 'if .enabled and (.paused | not) then "ok" else "off or paused" end'
 
 api "main: PR, code owner and ci-gate required" "$R/rules/branches/main" '
   (map(.type)) as $t
@@ -72,15 +73,15 @@ rules() { # NAME JQ (input: every active ruleset, with details)
   else row FAIL "$1" "${got:-unexpected answer}"; fi
 }
 rules "main: nobody can bypass the rules" '
-  [.[] | select(.target == "branch" and any(.rules[]; .type == "pull_request" or .type == "required_status_checks" or .type == "deletion" or .type == "non_fast_forward"))]
+  [.[] | select(.target == "branch" and any(.rules[]; .type | IN("pull_request", "required_status_checks", "required_linear_history", "deletion", "non_fast_forward")))]
   | if length == 0 then "no branch ruleset" elif all(.[]; .bypass_actors == []) then "ok" else "bypass list is not empty" end'
-# Only admins (repository role 5, organization admins) may create a v* tag; nobody may move or delete one. One ruleset
-# that holds a rule is enough: rulesets add up, and a bypass in one does not lift the same rule in another.
+# Only admins (repository role 5, organization admins) may create a v* tag, so every creation rule must let them through.
+# Nobody may move or delete one: a single ruleset without a bypass is enough, because rulesets add up.
 rules "v* tags: admin-only, never moved or deleted" '
   [.[] | select(.target == "tag" and (.conditions.ref_name | (.include | any(. == "refs/tags/v*" or . == "~ALL")) and .exclude == []))] as $t
   | def held($type; ok): any($t[]; any(.rules[]; .type == $type) and (.bypass_actors | ok));
     def admin: (.actor_type == "RepositoryRole" and .actor_id == 5) or .actor_type == "OrganizationAdmin";
-  [if held("creation"; length > 0 and all(.[]; admin)) then empty else "creation" end, if held("update"; . == []) then empty else "update" end, if held("non_fast_forward"; . == []) then empty else "force push" end, if held("deletion"; . == []) then empty else "deletion" end]
+  [if [$t[] | select(any(.rules[]; .type == "creation")) | .bypass_actors] | length > 0 and all(.[]; length > 0 and all(.[]; admin)) then empty else "creation" end, if held("update"; . == []) then empty else "update" end, if held("non_fast_forward"; . == []) then empty else "force push" end, if held("deletion"; . == []) then empty else "deletion" end]
   | if length == 0 then "ok" else "not restricted: \(join(", "))" end'
 
 api "releases are immutable" "$R/immutable-releases" 'if .enabled then "ok" else "off" end'

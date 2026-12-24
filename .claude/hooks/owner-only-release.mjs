@@ -5,7 +5,7 @@
 import { realpathSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 
-const SHELLS = new Set(['bash', 'sh', 'zsh', 'dash']);
+const SHELLS = new Set(['bash', 'sh', 'zsh', 'dash', 'pwsh', 'powershell']);
 const PREFIXES = new Set(
   ['sudo', 'env', 'command', 'exec', 'time', 'nohup', 'timeout', 'npx', 'corepack', 'if', 'then', 'else', 'elif', 'do', 'while', 'until', '{', '!'],
 );
@@ -15,7 +15,6 @@ const API_VALUE_FLAGS = new Set(
 // Paths under repos/OWNER/REPO that hold releases, tags, access or security settings.
 const OWNER_PATHS =
   /^(?:$|(?:releases|rulesets|immutable-releases|private-vulnerability-reporting|vulnerability-alerts|automated-security-fixes|collaborators|environments|keys|hooks|pages|transfer|git\/tags|git\/refs\/tags|code-scanning\/default-setup|actions\/(?:permissions|secrets|variables|runners)|branches\/[^/]+\/protection)(?:\/|$))/;
-const RELEASE_TAG = /^v(?:\$|\d+(?:\.\d+)?$|\d+\.\d+\.\d+)/;
 
 /** Splits shell text into commands, each a list of unquoted words. Heredoc bodies and comments are dropped. */
 function commands(source) {
@@ -124,17 +123,16 @@ function git(args) {
   while (args[i]?.startsWith('-')) i += ['-C', '-c', '--git-dir', '--work-tree'].includes(args[i]) ? 2 : 1;
   const rest = args.slice(i + 1);
   if (args[i] !== 'push' || rest.includes('--dry-run') || rest.includes('-n')) return null;
-  const tags = positional(rest, new Set(['-o', '--push-option'])).some((ref) => {
-    const target = ref.replace(/^\+/, '').split(':').at(-1);
-    return /^(?:refs\/)?tags\//.test(target) || RELEASE_TAG.test(target);
-  });
-  return tags || rest.some((a) => ['--tags', '--follow-tags', '--mirror'].includes(a)) ? 'pushing a release tag' : null;
+  // The first word is the remote. A bare v* name counts as a tag, like the v* tag rulesets; refs/heads/v* is a branch.
+  const refs = positional(rest, new Set(['-o', '--push-option'])).slice(1);
+  const tags = refs.some((ref) => /^(?:(?:refs\/)?tags\/|v)/.test(ref.replace(/^\+/, '').split(':').at(-1)));
+  return tags || rest.some((a) => ['--tags', '--follow-tags', '--mirror'].includes(a)) ? 'pushing a release tag (for a branch, push refs/heads/NAME)' : null;
 }
 
 function packages(args) {
   const words = positional(args, new Set(['--filter', '-F', '-C', '--dir', '-w', '--workspace', '--prefix', '--cwd', '--tag', '--registry', '--access', '--otp']));
   const sub = words[0] === 'npm' || words[0] === 'exec' || words[0] === 'dlx' ? words.slice(1) : words;
-  const publishes = ['publish', 'unpublish'].includes(sub[0]) || (/changeset/.test(sub[0] ?? '') && sub[1] === 'publish');
+  const publishes = ['publish', 'unpublish'].includes(sub[0]) || words.some((w, i) => /changeset/.test(w) && words[i + 1] === 'publish');
   const dryRun = args.some((a, i) => a === '--dry-run=true' || (a === '--dry-run' && args[i + 1] !== 'false'));
   return publishes && !dryRun ? 'publishing a package' : null;
 }
@@ -167,7 +165,7 @@ function check(words) {
   let program = name(words[i]);
   let args = words.slice(i + 1);
   if (SHELLS.has(program)) {
-    const inline = args.findIndex((a) => /^-\w*c$/.test(a));
+    const inline = args.findIndex((a) => /^-(?:\w*c|command)$/i.test(a));
     if (inline >= 0) return ownerOnlyAction(args[inline + 1] ?? '');
     const script = args.findIndex((a) => !a.startsWith('-'));
     if (script < 0) return null;
