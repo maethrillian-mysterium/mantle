@@ -100,7 +100,7 @@ function ghApi(args) {
   const path = (positional(args, API_VALUE_FLAGS)[0] ?? '').replace(/^https:\/\/api\.github\.com/, '').replace(/^\/|[?#].*$/g, '');
   const inRepo = /^repos\/[^/]+\/[^/]+\/?(.*)$/.exec(path)?.[1];
   const owner =
-    /^orgs\//.test(path) ||
+    /^(?:orgs|teams)\//.test(path) ||
     (inRepo !== undefined && OWNER_PATHS.test(inRepo)) ||
     (inRepo === 'git/refs' && fields.some((f) => f.startsWith('ref=refs/tags/')));
   return owner ? 'changing releases, tags, access or security settings through the API' : null;
@@ -108,7 +108,7 @@ function ghApi(args) {
 
 function gh(args) {
   if (args.includes('--help')) return null;
-  const [noun, verb] = positional(args, new Set(['-R', '--repo']));
+  const [noun, verb] = positional(args, new Set(['-R', '--repo', '--hostname']));
   if (noun === 'api') return ghApi(args.slice(args.indexOf('api') + 1));
   if (noun === 'release' && ['create', 'new', 'edit', 'delete', 'delete-asset', 'upload'].includes(verb)) {
     return 'publishing or changing a GitHub release';
