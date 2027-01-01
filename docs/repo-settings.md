@@ -9,7 +9,7 @@ that edits the settings file, then a re-run of the kit by the owner.
 | item | value |
 |---|---|
 | owner | `maethrillian-mysterium` organization (moved from `ranklancer` on or before 2026-12-23; the old URL redirects) |
-| visibility | private; public at v1.0 |
+| visibility | public since 2026-12-23 |
 | ecosystems | npm/pnpm (TypeScript monorepo, ADR-0001), GitHub Actions, container image (later) |
 | agents open PRs | yes, as a machine account (write, not admin, not a code owner); see "Who authors and who approves" |
 | review profile | `owner-review`: 1 approval from the code owner (`ranklancer`), stale approvals dismissed |
@@ -23,7 +23,7 @@ that edits the settings file, then a re-run of the kit by the owner.
 | features | wiki off, projects off | docs live in the repo, under review |
 | `main` ruleset | PR required, 1 code-owner approval, stale approvals dismissed, conversations resolved, linear history, no force-push, no deletion, strict up-to-date, required check `ci-gate` pinned to the GitHub Actions app, **no bypass actors** | nothing reaches `main` without CI and the owner, admins included |
 | tag ruleset `v*` | no update, delete or force-move of release tags; only admins create them | release tags are immutable |
-| Actions | GitHub-owned actions only, SHA pinning required, default token read-only, workflows cannot approve PRs, fork PR workflows off, 30-day retention | supply-chain surface and token blast radius kept minimal |
+| Actions | GitHub-owned actions only, SHA pinning required, default token read-only, workflows cannot approve PRs, outside contributors' workflows need approval (set by hand), 30-day retention | supply-chain surface and token blast radius kept minimal |
 | dependencies | Dependabot alerts and security updates on; version updates by Renovate (14-day release-age cooldown) | known-vulnerable deps get fixed fast; new releases sit in quarantine first |
 
 ## CI scans (`.github/workflows/ci.yml`)
