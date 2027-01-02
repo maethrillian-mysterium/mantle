@@ -15,3 +15,9 @@ trustPolicy: no-downgrade
 # Peer dependencies are not auto-installed: n8n-nodes-mantle declares n8n-workflow as a peer that n8n itself supplies
 # at runtime, and n8n-workflow (Sustainable Use License) must stay out of this AGPL tree.
 autoInstallPeers: false
+
+# undici-types 6.21.0, which @types/node 22.x pins (~6.21.0), was published without provenance, so trustPolicy
+# no-downgrade refuses it. 6.23.0 and later on the same 6.x types line are provenanced again (trusted publishing), so
+# override to one of those instead of exempting 6.21.0 from the trust check. Drop this when @types/node moves past 22.x.
+overrides:
+  'undici-types@~6.21.0': 6.29.2
