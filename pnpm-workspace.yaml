@@ -20,4 +20,4 @@ autoInstallPeers: false
 # no-downgrade refuses it. 6.23.0 and later on the same 6.x types line are provenanced again (trusted publishing), so
 # override to one of those instead of exempting 6.21.0 from the trust check. Drop this when @types/node moves past 22.x.
 overrides:
-  'undici-types@~6.21.0': 6.29.2
+  'undici-types@~6.21.0': 8.14.1
